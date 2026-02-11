@@ -47,22 +47,6 @@
       box-shadow: 0 12px 24px rgba(255, 140, 66, 0.1);
     }
     
-    .bike-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 4px;
-      background: linear-gradient(90deg, #ff8c42, #ff6b35);
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-    
-    .bike-card:hover::before {
-      opacity: 1;
-    }
-    
     .nav-active {
       color: #ff6b35;
       border-bottom: 3px solid #ff6b35;
@@ -106,15 +90,84 @@
       scrollbar-width: none;
     }
     
-    /* تحسين بطاقة الحجز */
-    .booking-summary-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px;
-      background: white;
-      border-radius: 16px;
-      border: 1px solid #fff0e6;
+    /* ===== بطاقة الحجز القابلة للسحب ===== */
+    .draggable-modal {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      transform: translateY(0);
+      transition: transform 0.2s ease-out;
+      will-change: transform;
+      touch-action: pan-y;
+      z-index: 1000;
+    }
+    
+    .draggable-modal.dragging {
+      transition: none;
+    }
+    
+    .drag-handle {
+      width: 60px;
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      margin: 12px auto;
+      transition: background 0.3s;
+    }
+    
+    .drag-handle.active {
+      background: #ff8c42;
+      width: 80px;
+    }
+    
+    /* حالة السحب للأسفل */
+    .draggable-modal.drag-down {
+      transform: translateY(20%);
+    }
+    
+    /* شاشة التعتيم */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(3px);
+      opacity: 1;
+      transition: opacity 0.3s, visibility 0.3s;
+      visibility: visible;
+      z-index: 999;
+    }
+    
+    .modal-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+    
+    /* شريط التنقل السفلي - مخفي عند فتح المودال */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-top: 2px solid #fff0e6;
+      padding: 8px 16px;
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      z-index: 50;
+    }
+    
+    .bottom-nav.hidden-nav {
+      transform: translateY(100%);
+      opacity: 0;
+      visibility: hidden;
+      transition: transform 0.3s ease, opacity 0.3s ease, visibility 0.3s;
     }
     
     /* أنيميشن للزر */
@@ -126,9 +179,18 @@
       70% { box-shadow: 0 0 0 10px rgba(255, 107, 53, 0); }
       100% { box-shadow: 0 0 0 0 rgba(255, 107, 53, 0); }
     }
+
+    /* منع التمرير */
+    body.modal-open {
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
   </style>
 </head>
-<body class="bg-[#fffaf5] min-h-screen pb-24">
+<body class="bg-[#fffaf5] min-h-screen">
 
   <!-- تهيئة Firebase -->
   <script>
@@ -153,7 +215,7 @@
       <div class="absolute inset-0 bg-white/10 skew-y-3"></div>
       <div class="relative flex justify-between items-center">
         <div>
-          <h1 class="text-3xl font-black mb-1">رحّال</h1>
+          <h1 class="text-3xl font-black mb-1"> رحّال</h1>
           <p class="text-white/90 text-sm flex items-center gap-1">
             <i class="ph ph-map-pin"></i> بنغازي - ليبيا
           </p>
@@ -165,7 +227,7 @@
     </div>
 
     <!-- ========== شريط التنقل السفلي ========== -->
-    <div class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-white/95 backdrop-blur-lg border-t border-orange-100 px-4 py-2 rounded-t-3xl shadow-2xl z-50">
+    <div id="bottom-nav" class="bottom-nav">
       <div class="flex justify-around items-center">
         <button onclick="showSection('home')" id="nav-home" class="flex flex-col items-center p-2 nav-active transition-all">
           <i class="ph ph-house text-2xl"></i>
@@ -183,7 +245,7 @@
     </div>
 
     <!-- ========== القسم 1: الرئيسية ========== -->
-    <div id="home-section" class="animate-fade">
+    <div id="home-section" class="animate-fade pb-24">
       
       <!-- مناطق بنغازي -->
       <div class="mb-5">
@@ -229,7 +291,7 @@
     </div>
 
     <!-- ========== القسم 2: العروض ========== -->
-    <div id="offers-section" class="hidden animate-fade">
+    <div id="offers-section" class="hidden animate-fade pb-24">
       <div class="bg-gradient-to-r from-orange-500 to-amber-600 rounded-2xl p-6 mb-6 text-white relative overflow-hidden">
         <div class="absolute top-0 left-0 w-32 h-32 bg-white/10 rounded-full -translate-x-16 -translate-y-16"></div>
         <div class="absolute bottom-0 right-0 w-24 h-24 bg-white/10 rounded-full translate-x-12 translate-y-12"></div>
@@ -248,7 +310,7 @@
     </div>
 
     <!-- ========== القسم 3: حجوزاتي ========== -->
-    <div id="bookings-section" class="hidden animate-fade">
+    <div id="bookings-section" class="hidden animate-fade pb-24">
       <div class="bg-gradient-to-br from-white to-orange-50 rounded-2xl p-6 mb-4 border-2 border-orange-100">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
@@ -277,16 +339,24 @@
       </div>
     </div>
 
-    <!-- ========== مودال الحجز المتطور ========== -->
-    <div id="booking-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300">
-      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] modal-scroll animate-fade">
+    <!-- ========== شاشة التعتيم ========== -->
+    <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal()"></div>
+
+    <!-- ========== بطاقة الحجز القابلة للسحب والتحريك ========== -->
+    <div id="booking-modal" class="draggable-modal hidden">
+      <div class="bg-white w-full rounded-t-3xl shadow-2xl modal-scroll" id="draggable-content">
+        
+        <!-- مقبض السحب -->
+        <div class="sticky top-0 bg-white pt-2 rounded-t-3xl z-20">
+          <div class="drag-handle" id="drag-handle"></div>
+        </div>
         
         <!-- رأس المودال -->
-        <div class="sticky top-0 bg-white border-b-2 border-orange-100 p-6 rounded-t-3xl z-10">
+        <div class="px-6 pb-4 border-b-2 border-orange-100">
           <div class="flex justify-between items-center">
             <div>
               <h3 class="text-2xl font-bold text-gray-800">حجز دراجة</h3>
-              <p class="text-sm text-gray-500 mt-1">املأ بياناتك لإتمام الحجز</p>
+              <p class="text-sm text-gray-500 mt-1">اسحب البطاقة للأسفل للإغلاق</p>
             </div>
             <button onclick="closeModal()" class="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-orange-100 transition-colors">
               <i class="ph ph-x text-xl text-gray-600"></i>
@@ -388,12 +458,12 @@
             </div>
             
             <div class="space-y-3">
-              <div class="booking-summary-item">
+              <div class="flex justify-between items-center p-3 bg-white rounded-xl border border-orange-100">
                 <span class="text-gray-600">سعر الساعة</span>
                 <span class="font-bold text-gray-800"><span id="price-per-hour">0</span> دينار</span>
               </div>
               
-              <div id="delivery-fee-row" class="booking-summary-item hidden">
+              <div id="delivery-fee-row" class="flex justify-between items-center p-3 bg-white rounded-xl border border-orange-100 hidden">
                 <span class="text-gray-600">رسوم التوصيل</span>
                 <span class="font-bold text-orange">5 دينار</span>
               </div>
@@ -420,7 +490,7 @@
     </div>
 
     <!-- ========== مودال تأكيد الحجز المتطور ========== -->
-    <div id="confirmation-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-[60] flex items-center justify-center p-4">
+    <div id="confirmation-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-[1100] flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden animate-fade">
         
         <div class="bg-gradient-to-br from-green-500 to-emerald-600 p-8 text-center relative overflow-hidden">
@@ -470,34 +540,135 @@
     let currentPhone = localStorage.getItem('userPhone') || '';
     let currentUserName = localStorage.getItem('userName') || '';
 
+    // ==================== متغيرات السحب ====================
+    let dragStartY = 0;
+    let dragCurrentY = 0;
+    let isDragging = false;
+    let modalElement = null;
+    let modalContent = null;
+    let initialTransform = 0;
+    let dragHandle = null;
+
     // ==================== تحميل البيانات ====================
     function loadData() {
-      // تحميل المناطق
       db.ref("regions").on("value", snap => {
         allRegions = snap.val() || {};
         renderRegions();
       });
 
-      // تحميل الدراجات
       db.ref("bikes").orderByChild("status").equalTo("available").on("value", snap => {
         allBikes = snap.val() || {};
         filterBikes();
       });
 
-      // تحميل نقاط التجميع
       db.ref("gatheringPoints").on("value", snap => {
         allPoints = snap.val() || {};
         renderDestinationSelect();
       });
 
-      // تحميل العروض النشطة
       db.ref("offers").orderByChild("active").equalTo(true).on("value", snap => {
         allOffers = snap.val() || {};
         renderOffers();
       });
 
-      // تحميل حجوزات المستخدم
       loadUserBookings();
+    }
+
+    // ==================== تفعيل السحب للهاتف ====================
+    function initDragHandlers() {
+      modalElement = document.getElementById('booking-modal');
+      modalContent = document.getElementById('draggable-content');
+      dragHandle = document.getElementById('drag-handle');
+      
+      if (!modalElement || !dragHandle) return;
+      
+      // أحداث اللمس للهاتف فقط
+      dragHandle.addEventListener('touchstart', handleTouchStart, { passive: false });
+      document.addEventListener('touchmove', handleTouchMove, { passive: false });
+      document.addEventListener('touchend', handleTouchEnd, { passive: false });
+      
+      // تعطيل السحب بالفأرة على الكمبيوتر
+      dragHandle.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+      });
+    }
+
+    function handleTouchStart(e) {
+      e.preventDefault();
+      if (!modalElement.classList.contains('hidden')) {
+        isDragging = true;
+        dragStartY = e.touches[0].clientY;
+        
+        const transform = window.getComputedStyle(modalElement).transform;
+        if (transform !== 'none') {
+          const matrix = new DOMMatrix(transform);
+          initialTransform = matrix.m42 || 0;
+        } else {
+          initialTransform = 0;
+        }
+        
+        modalElement.classList.add('dragging');
+        dragHandle.classList.add('active');
+      }
+    }
+
+    function handleTouchMove(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      
+      dragCurrentY = e.touches[0].clientY;
+      const deltaY = dragCurrentY - dragStartY;
+      
+      if (deltaY > 0) {
+        let translateY = Math.min(deltaY, window.innerHeight * 0.8);
+        modalElement.style.transform = `translateY(${translateY}px)`;
+        
+        const overlay = document.getElementById('modal-overlay');
+        const opacity = Math.max(0.7 - (translateY / (window.innerHeight * 0.8)) * 0.7, 0);
+        overlay.style.backgroundColor = `rgba(0, 0, 0, ${opacity})`;
+      }
+    }
+
+    function handleTouchEnd(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      
+      isDragging = false;
+      modalElement.classList.remove('dragging');
+      dragHandle.classList.remove('active');
+      
+      const deltaY = dragCurrentY - dragStartY;
+      
+      if (deltaY > 100 || deltaY > window.innerHeight * 0.3) {
+        closeModal();
+      } else {
+        modalElement.style.transform = 'translateY(0)';
+        const overlay = document.getElementById('modal-overlay');
+        overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
+      }
+      
+      dragStartY = 0;
+      dragCurrentY = 0;
+    }
+
+    // ==================== إظهار/إخفاء شريط التنقل السفلي ====================
+    function hideBottomNav() {
+      const bottomNav = document.getElementById('bottom-nav');
+      bottomNav.classList.add('hidden-nav');
+    }
+
+    function showBottomNav() {
+      const bottomNav = document.getElementById('bottom-nav');
+      bottomNav.classList.remove('hidden-nav');
+    }
+
+    // ==================== منع/السماح بتمرير الصفحة ====================
+    function preventBodyScroll() {
+      document.body.classList.add('modal-open');
+    }
+
+    function allowBodyScroll() {
+      document.body.classList.remove('modal-open');
     }
 
     // ==================== عرض مناطق بنغازي ====================
@@ -663,8 +834,25 @@
       // التحقق من صحة النموذج
       validateForm();
       
-      document.getElementById("booking-modal").classList.remove("hidden");
-      document.body.style.overflow = 'hidden';
+      // إظهار المودال وشاشة التعتيم
+      modalElement = document.getElementById("booking-modal");
+      const overlay = document.getElementById("modal-overlay");
+      
+      modalElement.classList.remove("hidden");
+      overlay.classList.remove("hidden");
+      
+      // إخفاء شريط التنقل السفلي
+      hideBottomNav();
+      
+      // منع تمرير الصفحة
+      preventBodyScroll();
+      
+      // إعادة تعيين التحويل
+      modalElement.style.transform = 'translateY(0)';
+      overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
+      
+      // تفعيل السحب
+      initDragHandlers();
     }
 
     // ==================== تعيين نوع الرحلة ====================
@@ -797,8 +985,7 @@
           
           saveBookingToLocal(bookingData);
           
-          document.getElementById("booking-modal").classList.add("hidden");
-          document.body.style.overflow = 'auto';
+          closeModal();
           document.getElementById("confirmation-booking-ref").innerText = bookingRef;
           document.getElementById("confirmation-modal").classList.remove("hidden");
           
@@ -913,8 +1100,24 @@
 
     // ==================== إغلاق المودالات ====================
     function closeModal() {
-      document.getElementById("booking-modal").classList.add("hidden");
-      document.body.style.overflow = 'auto';
+      const modal = document.getElementById("booking-modal");
+      const overlay = document.getElementById("modal-overlay");
+      
+      modal.classList.add("hidden");
+      overlay.classList.add("hidden");
+      
+      // إظهار شريط التنقل السفلي
+      showBottomNav();
+      
+      // السماح بتمرير الصفحة
+      allowBodyScroll();
+      
+      // إعادة تعيين التحويل
+      modal.style.transform = 'translateY(0)';
+      overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
+      
+      // إزالة مستمعي الأحداث
+      isDragging = false;
     }
     
     function closeConfirmation() {
@@ -926,10 +1129,19 @@
       loadData();
       showSection('home');
       
+      // تهيئة السحب
+      initDragHandlers();
+      
       // منع تمرير الصفحة عند فتح المودال
-      document.getElementById("booking-modal").addEventListener('touchmove', function(e) {
-        e.preventDefault();
+      const modal = document.getElementById("booking-modal");
+      modal.addEventListener('touchmove', function(e) {
+        if (isDragging) {
+          e.preventDefault();
+        }
       }, { passive: false });
+      
+      // إظهار شريط التنقل عند بدء التشغيل
+      showBottomNav();
     };
   </script>
 </body>
